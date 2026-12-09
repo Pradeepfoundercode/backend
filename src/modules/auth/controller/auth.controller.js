@@ -1,6 +1,9 @@
-import { getAllUsers, getUserProfile, loginUser, registerUser } from "../services/auth.services.js";
-
-
+import {
+    getAllUsers,
+    getUserProfile,
+    loginUser,
+    registerUser,
+    updateUserProfile} from "../services/auth.services.js";
 
 const cookieOptions = {
     httpOnly: true,
@@ -9,19 +12,32 @@ const cookieOptions = {
     maxAge: 7 * 24 * 60 * 60 * 1000
 };
 
+// Register
 export const register = async (req, res) => {
     try {
-        const { name, email, password } = req.body;
+        const {
+            name,
+            email,
+            password,
+            phone,
+            profile_image,
+            dob,
+            gender
+        } = req.body;
 
         const user = await registerUser({
             name,
             email,
-            password
+            password,
+            phone,
+            profile_image,
+            dob,
+            gender
         });
 
         return res.status(201).json({
             success: true,
-            message: "Registration successful.",
+            message: "Registration successful",
             data: user
         });
 
@@ -37,9 +53,7 @@ export const register = async (req, res) => {
     }
 };
 
-
-
-
+// Login
 export const login = async (req, res) => {
     try {
         const { email, password } = req.body;
@@ -76,10 +90,7 @@ export const login = async (req, res) => {
     }
 };
 
-
-
-
-
+// Get Profile
 export const getProfile = async (req, res) => {
     try {
         const user = await getUserProfile(req.user.id);
@@ -89,6 +100,7 @@ export const getProfile = async (req, res) => {
             message: "Profile fetched successfully",
             data: user
         });
+
     } catch (error) {
         console.error("Get Profile Error:", error);
 
@@ -101,10 +113,7 @@ export const getProfile = async (req, res) => {
     }
 };
 
-
-
-
-
+// Get All Users
 export const getUsers = async (req, res) => {
     try {
         const users = await getAllUsers();
@@ -115,12 +124,39 @@ export const getUsers = async (req, res) => {
             totalUsers: users.length,
             data: users
         });
+
     } catch (error) {
         console.error("Get Users Error:", error);
 
         return res.status(500).json({
             success: false,
             message: "Internal server error"
+        });
+    }
+};
+
+// Update Profile
+export const updateProfile = async (req, res) => {
+    try {
+        const user = await updateUserProfile(
+            req.user.id,
+            req.body
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Profile updated successfully",
+            data: user
+        });
+
+    } catch (error) {
+        console.error("Update Profile Error:", error);
+
+        return res.status(error.statusCode || 500).json({
+            success: false,
+            message: error.statusCode
+                ? error.message
+                : "Internal server error"
         });
     }
 };
