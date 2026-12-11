@@ -12,7 +12,7 @@ const onlineUsers = new Map();
 export const initSocket = (httpServer) => {
     io = new Server(httpServer, {
         cors: {
-            origin: process.env.FRONTEND_URL || "http://localhost:5173",
+            origin: process.env.FRONTEND_URL || "https://chat-app-gamma-eight-74.vercel.app",
             methods: ["GET", "POST"],
             credentials: true
         }
