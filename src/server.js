@@ -22,20 +22,18 @@
 
 //with socket
 
+
 import http from "http";
 import app from "./app.js";
 import pool from "./config/db.js";
-import { initSocket } from "./config/socket.js";
+import { initSocket } from "./socket/index.js";
 
 const PORT = process.env.PORT || 5000;
 
-// Create HTTP server
 const server = http.createServer(app);
 
-// Initialize Socket.IO
 initSocket(server);
 
-// Check database and start server
 pool.getConnection()
     .then((connection) => {
         console.log("Database connected successfully");
@@ -50,4 +48,3 @@ pool.getConnection()
         console.log("Database connection failed:", error.message);
         process.exit(1);
     });
-
