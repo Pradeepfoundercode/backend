@@ -1,38 +1,31 @@
-
 import pool from "../../../config/db.js";
 
 // Find existing conversation or create new one
 export const findOrCreateConversation = async (userId, otherUserId) => {
+  // Always keep smaller ID first
+  const userOneId = Math.min(Number(userId), Number(otherUserId));
+  const userTwoId = Math.max(Number(userId), Number(otherUserId));
 
-    // Always keep smaller ID first
-    const userOneId = Math.min(Number(userId), Number(otherUserId));
-    const userTwoId = Math.max(Number(userId), Number(otherUserId));
-
-    const query = `
+  const query = `
         INSERT INTO conversations (user_one_id, user_two_id)
         VALUES (?, ?)
         ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)
     `;
 
-    const [result] = await pool.execute(query, [
-        userOneId,
-        userTwoId
-    ]);
+  const [result] = await pool.execute(query, [userOneId, userTwoId]);
 
-    // Get created or existing conversation
-    const [rows] = await pool.execute(
-        `SELECT * FROM conversations WHERE id = ?`,
-        [result.insertId]
-    );
+  // Get created or existing conversation
+  const [rows] = await pool.execute(
+    `SELECT * FROM conversations WHERE id = ?`,
+    [result.insertId],
+  );
 
-    return rows[0];
+  return rows[0];
 };
-
 
 // Get all conversations of logged-in user
 export const getUserConversations = async (userId) => {
-
-    const query = `
+  const query = `
         SELECT
             c.id AS conversation_id,
             c.created_at,
@@ -74,28 +67,21 @@ export const getUserConversations = async (userId) => {
         ORDER BY COALESCE(m.created_at, c.created_at) DESC
     `;
 
-    const [rows] = await pool.execute(query, [
-        userId,
-        userId,
-        userId
-    ]);
+  const [rows] = await pool.execute(query, [userId, userId, userId]);
 
-    return rows;
+  return rows;
 };
-
-
 
 // Send message
 export const sendMessageRepository = async ({
-    conversationId,
-    senderId,
-    content,
-    messageType,
-    attachmentUrl
+  conversationId,
+  senderId,
+  content,
+  messageType,
+  attachmentUrl,
 }) => {
-
-    // Insert only if sender belongs to this conversation
-    const insertQuery = `
+  // Insert only if sender belongs to this conversation
+  const insertQuery = `
         INSERT INTO messages (
             conversation_id,
             sender_id,
@@ -112,25 +98,25 @@ export const sendMessageRepository = async ({
         )
     `;
 
-    const [result] = await pool.execute(insertQuery, [
-        conversationId,
-        senderId,
-        content,
-        messageType,
-        attachmentUrl,
-        conversationId,
-        senderId,
-        senderId
-    ]);
+  const [result] = await pool.execute(insertQuery, [
+    conversationId,
+    senderId,
+    content,
+    messageType,
+    attachmentUrl,
+    conversationId,
+    senderId,
+    senderId,
+  ]);
 
-    // No row inserted means conversation doesn't exist
-    // or sender is not a participant
-    if (result.affectedRows === 0) {
-        return null;
-    }
+  // No row inserted means conversation doesn't exist
+  // or sender is not a participant
+  if (result.affectedRows === 0) {
+    return null;
+  }
 
-    const [rows] = await pool.execute(
-        `
+  const [rows] = await pool.execute(
+    `
         SELECT
             m.*,
             u.name AS sender_name,
@@ -139,22 +125,20 @@ export const sendMessageRepository = async ({
         INNER JOIN users u ON u.id = m.sender_id
         WHERE m.id = ?
         `,
-        [result.insertId]
-    );
+    [result.insertId],
+  );
 
-    return rows[0];
+  return rows[0];
 };
-
 
 // Get message history
 export const getMessageHistoryRepository = async (
-    conversationId,
-    userId,
-    limit,
-    offset
+  conversationId,
+  userId,
+  limit,
+  offset,
 ) => {
-
-    const query = `
+  const query = `
         SELECT
             m.id,
             m.conversation_id,
@@ -166,6 +150,20 @@ export const getMessageHistoryRepository = async (
             m.edited_at,
             m.deleted_at,
             m.created_at,
+
+            CASE
+    WHEN m.sender_id = ? THEN EXISTS (
+        SELECT 1
+        FROM message_reads mr
+        WHERE mr.message_id = m.id
+          AND mr.user_id = CASE
+              WHEN c.user_one_id = m.sender_id
+              THEN c.user_two_id
+              ELSE c.user_one_id
+          END
+    )
+    ELSE 0
+END AS is_read,
 
             u.name AS sender_name,
             u.profile_image AS sender_profile_image
@@ -186,22 +184,20 @@ export const getMessageHistoryRepository = async (
         LIMIT ? OFFSET ?
     `;
 
-    const [rows] = await pool.execute(query, [
-        conversationId,
-        userId,
-        userId,
-        limit,
-        offset
-    ]);
+  const [rows] = await pool.execute(query, [
+    userId,
+    conversationId,
+    userId,
+    userId,
+    limit,
+    offset
+]);
 
-    return rows.reverse();
+  return rows.reverse();
 };
 
-
-
-
 export const isConversationParticipant = async (conversationId, userId) => {
-    const query = `
+  const query = `
         SELECT id
         FROM conversations
         WHERE id = ?
@@ -209,13 +205,48 @@ export const isConversationParticipant = async (conversationId, userId) => {
         LIMIT 1
     `;
 
-    const [rows] = await pool.execute(query, [
-        conversationId,
-        userId,
-        userId
-    ]);
+  const [rows] = await pool.execute(query, [conversationId, userId, userId]);
 
-    return rows.length > 0;
+  return rows.length > 0;
 };
 
+// Mark all unread incoming messages as read
+export const markMessagesAsReadRepository = async (conversationId, userId) => {
+  // Find messages which are not read by this user
+  const [unreadMessages] = await pool.execute(
+    `
+        SELECT m.id
+        FROM messages m
+        LEFT JOIN message_reads mr
+            ON mr.message_id = m.id
+            AND mr.user_id = ?
+        WHERE m.conversation_id = ?
+          AND m.sender_id != ?
+          AND mr.id IS NULL
+        `,
+    [userId, conversationId, userId],
+  );
 
+  if (unreadMessages.length === 0) {
+    return [];
+  }
+
+  // Insert read receipts
+  await pool.execute(
+    `
+        INSERT IGNORE INTO message_reads (
+            message_id,
+            user_id
+        )
+        SELECT
+            m.id,
+            ?
+        FROM messages m
+        WHERE m.conversation_id = ?
+          AND m.sender_id != ?
+        `,
+    [userId, conversationId, userId],
+  );
+
+  return unreadMessages.map((message) => Number(message.id));
+};

@@ -5,6 +5,8 @@ import {
     findOrCreateConversation,
     getMessageHistoryRepository,
     getUserConversations,
+    isConversationParticipant,
+    markMessagesAsReadRepository,
     sendMessageRepository
 } from "../repositories/chat.repository.js";
 
@@ -146,5 +148,34 @@ export const getConversationMessages = async (
             hasMore: messages.length === limit
         }
     };
+};
+
+
+
+// Mark conversation messages as read
+export const markConversationAsRead = async (
+    userId,
+    conversationId
+) => {
+
+    if (!userId || !conversationId) {
+        throw new Error("User ID and conversation ID are required");
+    }
+
+    const isMember = await isConversationParticipant(
+        conversationId,
+        userId
+    );
+
+    if (!isMember) {
+        throw new Error("Conversation not found or access denied");
+    }
+
+    const messageIds = await markMessagesAsReadRepository(
+        conversationId,
+        userId
+    );
+
+    return messageIds;
 };
 
