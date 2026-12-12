@@ -92,4 +92,113 @@ export const registerChatHandlers = (io, socket) => {
       });
     }
   });
+
+
+  // Typing Start
+  socket.on("typing:start", async (data, callback) => {
+    try {
+      const { conversationId } = data || {};
+      const userId = socket.user.id;
+
+      if (
+        !conversationId ||
+        !Number.isSafeInteger(Number(conversationId)) ||
+        Number(conversationId) <= 0
+      ) {
+        return callback?.({
+          success: false,
+          message: "Invalid conversation ID",
+        });
+      }
+
+      // Verify conversation participant
+      const isMember = await isConversationParticipant(
+        conversationId,
+        userId
+      );
+
+      if (!isMember) {
+        return callback?.({
+          success: false,
+          message: "You are not a participant of this conversation",
+        });
+      }
+
+      const room = `conversation:${conversationId}`;
+
+      // Notify other participant, not sender
+      socket.to(room).emit("typing:start", {
+        conversationId: Number(conversationId),
+        userId: Number(userId),
+      });
+
+      callback?.({
+        success: true,
+        message: "Typing started",
+      });
+
+    } catch (error) {
+      console.error("Typing Start Error:", error);
+
+      callback?.({
+        success: false,
+        message: "Failed to start typing",
+      });
+    }
+  });
+
+
+  // Typing Stop
+  socket.on("typing:stop", async (data, callback) => {
+    try {
+      const { conversationId } = data || {};
+      const userId = socket.user.id;
+
+      if (
+        !conversationId ||
+        !Number.isSafeInteger(Number(conversationId)) ||
+        Number(conversationId) <= 0
+      ) {
+        return callback?.({
+          success: false,
+          message: "Invalid conversation ID",
+        });
+      }
+
+      // Verify conversation participant
+      const isMember = await isConversationParticipant(
+        conversationId,
+        userId
+      );
+
+      if (!isMember) {
+        return callback?.({
+          success: false,
+          message: "You are not a participant of this conversation",
+        });
+      }
+
+      const room = `conversation:${conversationId}`;
+
+      // Notify other participant
+      socket.to(room).emit("typing:stop", {
+        conversationId: Number(conversationId),
+        userId: Number(userId),
+      });
+
+      callback?.({
+        success: true,
+        message: "Typing stopped",
+      });
+
+    } catch (error) {
+      console.error("Typing Stop Error:", error);
+
+      callback?.({
+        success: false,
+        message: "Failed to stop typing",
+      });
+    }
+  });
+
 };
