@@ -41,27 +41,37 @@
 
 
 
+
+
+
+let remainingSeconds = 60;
+let timerInterval = null;
+
 export const registerTimerHandlers = (io, socket) => {
 
-    let remainingSeconds = 60;
+    // Start global timer only once
+    if (!timerInterval) {
 
+        timerInterval = setInterval(() => {
+
+            remainingSeconds--;
+
+            if (remainingSeconds < 0) {
+                remainingSeconds = 60;
+            }
+
+            // Send timer to all connected users
+            io.emit("timer:count", remainingSeconds);
+
+        }, 1000);
+
+    }
+
+    // Send current timer to newly connected user
     socket.emit("timer:count", remainingSeconds);
 
-    const timerInterval = setInterval(() => {
-
-        if (remainingSeconds <= 0) {
-            remainingSeconds = 60;
-        } else {
-            remainingSeconds--;
-        }
-
-        socket.emit("timer:count", remainingSeconds);
-
-    }, 1000);
-
-    socket.on("disconnect", () => {
-        clearInterval(timerInterval);
-    });
-
 };
+
+
+
 

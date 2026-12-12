@@ -39,19 +39,19 @@ export const initSocket = (httpServer) => {
 
         onlineUsers.get(userId).add(socket.id);
 
-        // Send current online users to newly connected user
+        // Send current online users
         socket.emit(
             "presence:online-users",
             Array.from(onlineUsers.keys()).map(Number)
         );
 
-        // Notify everyone about user's online status
+        // Notify everyone
         io.emit("presence:update", {
             userId: Number(userId),
             isOnline: true
         });
 
-        // Send current online users on frontend request
+        // Get online users
         socket.on("presence:get-online-users", (callback) => {
 
             if (typeof callback === "function") {
@@ -69,11 +69,13 @@ export const initSocket = (httpServer) => {
             socketId: socket.id
         });
 
-        // Register existing handlers
+        // Register global timer
         registerTimerHandlers(io, socket);
+
+        // Register chat handlers
         registerChatHandlers(io, socket);
 
-        // Handle disconnect
+        // Disconnect
         socket.on("disconnect", () => {
 
             const userSockets = onlineUsers.get(userId);
@@ -82,7 +84,6 @@ export const initSocket = (httpServer) => {
 
                 userSockets.delete(socket.id);
 
-                // User is offline only when all connections are closed
                 if (userSockets.size === 0) {
 
                     onlineUsers.delete(userId);
