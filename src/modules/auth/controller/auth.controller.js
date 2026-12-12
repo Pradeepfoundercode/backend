@@ -1,9 +1,11 @@
+
 import {
     getAllUsers,
     getUserProfile,
     loginUser,
     registerUser,
-    updateUserProfile} from "../services/auth.services.js";
+    updateUserProfile
+} from "../services/auth.services.js";
 
 const cookieOptions = {
     httpOnly: true,
@@ -63,11 +65,7 @@ export const login = async (req, res) => {
             password
         });
 
-        res.cookie(
-            "refreshToken",
-            result.refreshToken,
-            cookieOptions
-        );
+        res.cookie("refreshToken", result.refreshToken, cookieOptions);
 
         return res.status(200).json({
             success: true,
@@ -116,13 +114,13 @@ export const getProfile = async (req, res) => {
 // Get All Users
 export const getUsers = async (req, res) => {
     try {
-        const users = await getAllUsers();
+        const result = await getAllUsers(req.userQuery);
 
         return res.status(200).json({
             success: true,
             message: "Users fetched successfully",
-            totalUsers: users.length,
-            data: users
+            data: result.users,
+            pagination: result.pagination
         });
 
     } catch (error) {

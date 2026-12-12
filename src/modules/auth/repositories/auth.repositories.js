@@ -1,115 +1,175 @@
+
 import pool from "../../../config/db.js";
 
 const TABLE = "users";
 
 // Create user
 export const createUser = async ({
-  name,
-  email,
-  password,
-  phone,
-  profile_image,
-  dob,
-  gender,
+    name,
+    email,
+    password,
+    phone,
+    profile_image,
+    dob,
+    gender
 }) => {
-  const [result] = await pool.execute(
-    `INSERT INTO ${TABLE}
+    const [result] = await pool.execute(
+        `INSERT INTO ${TABLE}
         (name, email, password, phone, profile_image, dob, gender)
         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [
-      name,
-      email,
-      password,
-      phone || null,
-      profile_image || null,
-      dob || null,
-      gender || null,
-    ],
-  );
-
-  return result.insertId;
-};
-
-// Find user by email (Login + Register)
-export const findUserByEmail = async (email) => {
-  const [rows] = await pool.execute(
-    `SELECT
-            id,
+        [
             name,
             email,
             password,
-            phone,
-            profile_image,
-            dob,
-            gender,
-            role,
-            is_verified,
-            created_at,
-            updated_at
+            phone || null,
+            profile_image || null,
+            dob || null,
+            gender || null
+        ]
+    );
+
+    return result.insertId;
+};
+
+// Find user by email
+export const findUserByEmail = async (email) => {
+    const [rows] = await pool.execute(
+        `SELECT
+            id, name, email, password, phone,
+            profile_image, dob, gender, role,
+            is_verified, created_at, updated_at
          FROM ${TABLE}
          WHERE email = ?
          LIMIT 1`,
-    [email],
-  );
+        [email]
+    );
 
-  return rows[0] || null;
+    return rows[0] || null;
 };
 
-// Find user by ID (Profile)
+// Find user by ID
 export const findUserById = async (userId) => {
-  const [rows] = await pool.execute(
-    `SELECT
+    const [rows] = await pool.execute(
+        `SELECT
             id, name, email, phone, profile_image,
             dob, gender, role, is_verified,
             created_at, updated_at
          FROM ${TABLE}
          WHERE id = ?
          LIMIT 1`,
-    [userId],
-  );
+        [userId]
+    );
 
-  return rows[0] || null;
+    return rows[0] || null;
 };
 
-// Find saved refresh token
+// Find refresh token
 export const findRefreshToken = async (userId) => {
-  const [rows] = await pool.execute(
-    `SELECT refresh_token
+    const [rows] = await pool.execute(
+        `SELECT refresh_token
          FROM ${TABLE}
          WHERE id = ?
          LIMIT 1`,
-    [userId],
-  );
+        [userId]
+    );
 
-  return rows[0]?.refresh_token || null;
+    return rows[0]?.refresh_token || null;
 };
 
 // Save refresh token
 export const saveRefreshToken = async (userId, refreshToken) => {
-  const [result] = await pool.execute(
-    `UPDATE ${TABLE}
+    const [result] = await pool.execute(
+        `UPDATE ${TABLE}
          SET refresh_token = ?
          WHERE id = ?`,
-    [refreshToken, userId],
-  );
+        [refreshToken, userId]
+    );
 
-  return result.affectedRows > 0;
+    return result.affectedRows > 0;
 };
 
-// Get all users
-export const findAllUsers = async () => {
-  const [rows] = await pool.execute(
-    `SELECT
+// Get All Users
+export const findAllUsers = async ({
+    search,
+    role,
+    gender,
+    limit,
+    offset
+}) => {
+    let query = `
+        SELECT
             id, name, email, phone, profile_image,
             dob, gender, role, is_verified,
             created_at, updated_at
-         FROM ${TABLE}
-         ORDER BY id DESC`,
-  );
+        FROM ${TABLE}
+        WHERE 1 = 1
+    `;
 
-  return rows;
+    const values = [];
+
+    // Search by name
+    if (search) {
+        query += ` AND name LIKE ?`;
+        values.push(`%${search}%`);
+    }
+
+    // Filter by role
+    if (role) {
+        query += ` AND role = ?`;
+        values.push(role);
+    }
+
+    // Filter by gender
+    if (gender) {
+        query += ` AND gender = ?`;
+        values.push(gender);
+    }
+
+    query += ` ORDER BY id DESC LIMIT ? OFFSET ?`;
+
+    values.push(limit, offset);
+
+    const [rows] = await pool.execute(query, values);
+
+    return rows;
 };
 
+// Count Users
+export const countUsers = async ({
+    search,
+    role,
+    gender
+}) => {
+    let query = `
+        SELECT COUNT(*) AS total
+        FROM ${TABLE}
+        WHERE 1 = 1
+    `;
+
+    const values = [];
+
+    // Search by name
+    if (search) {
+        query += ` AND name LIKE ?`;
+        values.push(`%${search}%`);
+    }
+
+    // Filter by role
+    if (role) {
+        query += ` AND role = ?`;
+        values.push(role);
+    }
+
+    // Filter by gender
+    if (gender) {
+        query += ` AND gender = ?`;
+        values.push(gender);
+    }
+
+    const [rows] = await pool.execute(query, values);
+
+    return Number(rows[0].total);
+};
 
 // Update User
 export const updateUser = async (userId, data) => {

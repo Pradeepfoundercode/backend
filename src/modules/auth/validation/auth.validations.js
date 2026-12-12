@@ -450,3 +450,82 @@ export const validateUpdateProfile = (req, res, next) => {
 
 
 
+
+// Get Users Query Validation
+export const validateGetUsers = (req, res, next) => {
+    const {
+        search = "",
+        role = "",
+        gender = "",
+        page = "1",
+        limit = "10"
+    } = req.query;
+
+    // Search validation
+    if (typeof search !== "string" || search.trim().length > 100) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid search value"
+        });
+    }
+
+    // Role validation
+    if (typeof role !== "string" || role.trim().length > 50) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid role"
+        });
+    }
+
+    // Gender validation
+    if (
+        typeof gender !== "string" ||
+        (gender && !["male", "female", "other"].includes(gender))
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Gender must be male, female or other"
+        });
+    }
+
+    // Page validation
+    const parsedPage = Number(page);
+
+    if (
+        !/^[1-9]\d*$/.test(String(page)) ||
+        !Number.isSafeInteger(parsedPage)
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Page must be a valid positive integer"
+        });
+    }
+
+    // Limit validation
+    const parsedLimit = Number(limit);
+
+    if (
+        !/^[1-9]\d*$/.test(String(limit)) ||
+        !Number.isSafeInteger(parsedLimit) ||
+        parsedLimit > 100
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Limit must be between 1 and 100"
+        });
+    }
+
+    // Attach validated query
+    req.userQuery = {
+        search: search.trim(),
+        role: role.trim(),
+        gender,
+        page: parsedPage,
+        limit: parsedLimit
+    };
+
+    next();
+};
+
+
+

@@ -1,8 +1,10 @@
+
 import bcrypt from "bcrypt";
 
 import {
     createUser,
     findAllUsers,
+    countUsers,
     findUserByEmail,
     findUserById,
     saveRefreshToken,
@@ -13,7 +15,6 @@ import {
     generateAccessToken,
     generateRefreshToken
 } from "../../../utils/token.js";
-
 
 // Register User
 export const registerUser = async ({
@@ -63,7 +64,6 @@ export const registerUser = async ({
 
 // Login User
 export const loginUser = async ({ email, password }) => {
-
     email = email.trim().toLowerCase();
 
     const user = await findUserByEmail(email);
@@ -130,16 +130,46 @@ export const getUserProfile = async (userId) => {
 };
 
 // Get All Users
-export const getAllUsers = async () => {
-    return await findAllUsers();
+export const getAllUsers = async ({
+    page,
+    limit,
+    search,
+    role,
+    gender
+}) => {
+
+    // Calculate offset
+    const offset = (page - 1) * limit;
+
+    // Get users
+    const users = await findAllUsers({
+        search,
+        role,
+        gender,
+        limit,
+        offset
+    });
+
+    // Get total records
+    const total = await countUsers({
+        search,
+        role,
+        gender
+    });
+
+    return {
+        users,
+        pagination: {
+            total,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit)
+        }
+    };
 };
-
-
 
 // Update User Profile
 export const updateUserProfile = async (userId, data) => {
-
-    // Check user exists
     const user = await findUserById(userId);
 
     if (!user) {
@@ -148,16 +178,13 @@ export const updateUserProfile = async (userId, data) => {
         throw error;
     }
 
-    // Normalize name
     if (data.name !== undefined) {
         data.name = data.name.trim();
     }
 
-    // Normalize email
     if (data.email !== undefined) {
         data.email = data.email.trim().toLowerCase();
 
-        // Check duplicate email
         const existingUser = await findUserByEmail(data.email);
 
         if (existingUser && existingUser.id !== userId) {
@@ -167,10 +194,8 @@ export const updateUserProfile = async (userId, data) => {
         }
     }
 
-    // Update user
     await updateUser(userId, data);
 
-    // Fetch updated profile
     const updatedUser = await findUserById(userId);
 
     return updatedUser;
